@@ -130,11 +130,11 @@ model();
 // منافسون يتسابقون إلى نقطة التفتيش
 const rivals=[0x8a2be2,0x00b3b3,0xf2f2f2].map((c,i)=>{const t=new T.MeshBasicMaterial({color:0x881111}),m=makeCar(c,t);return{...m,x:(i-1)*4,z:-10-i*9,h:0,v:0,max:19+i*3,wins:0,off:(i-1)*3.5}});
 // أزرار وملء الشاشة
-const fix=el('button',$('app'),{textContent:'🔧',onclick:()=>model()});fix.style.cssText='position:absolute;top:8px;left:126px;width:48px;height:48px;padding:0';
+const fix=el('button',$('app'),{textContent:'🔧',onclick:()=>repair(Math.ceil((100-health)*3))});fix.style.cssText='position:absolute;top:8px;left:126px;width:48px;height:48px;padding:0';
 const info=el('div',$('app'),{className:'p'});info.style.cssText='top:64px;left:126px;font-size:12px';
 document.head.append(Object.assign(document.createElement('style'),{textContent:'.pad button{opacity:.75;width:62px;height:62px}.pad button[data-k=g]{width:88px;height:88px;background:#2a9d4a;color:#fff}.pad{align-items:flex-end}'}));
 $('go').addEventListener('click',()=>{const e=document.documentElement;e.requestFullscreen&&e.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
-const fumes=[0xbbbbbb,0x333333].map(c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.12,depthWrite:false}));
+const fumes=[M(0x999999),M(0x222222)];
 let last2=performance.now(),smokeT=0;
 (function loop(now){const dt=Math.min(.05,(now-last2)/1000);last2=now;cool-=dt;const spd=Math.hypot(car.vx,car.vz);
 for(const cell of cells.values()){
@@ -156,3 +156,36 @@ if(health<55&&(smokeT+=dt)>.2){smokeT=0;const p=puffs[pi++%70];p.material=fumes[
 info.textContent='السيارة '+Math.round(health)+'% | فوز المنافسين '+rivals.reduce((a,r)=>a+r.wins,0);
 requestAnimationFrame(loop)})(last2);
 })();
+
+// ======== عملات + متجر + كاميرا + دخان ناعم ========
+let save={coins:0,owned:[3],car:3};
+try{save={...save,...JSON.parse(localStorage.getItem('ofoq'))}}catch(e){}
+const keep=()=>{try{localStorage.setItem('ofoq',JSON.stringify(save))}catch(e){}};
+CARS.push({n:'البداية',c:0x9aa4ad,acc:5.5,top:38,rear:.5});base.push({...CARS[3]});
+const PRICE={3:0,0:1500,2:2500,1:4000},ORDER=[3,0,2,1];
+const bank=el('div',$('app'),{className:'p'});bank.style.cssText='top:8px;left:50%;transform:translateX(-50%);font-size:15px';
+let noteT=0,note='';const say=t=>{note=t;noteT=2};
+const earn=(n,t)=>{save.coins+=n;keep();say(t+' +'+n)};
+function repair(cost){if(cost<=0)return say('السيارة سليمة');if(save.coins<cost)return say('الإصلاح يحتاج '+cost);save.coins-=cost;keep();model();say('تم الإصلاح -'+cost)}
+const buy=el('button',menu,{hidden:true});menu.insertBefore(buy,$('go'));
+function show(){const own=save.owned.includes(spec);$('car').textContent='السيارة: '+CARS[spec].n+(own?' ✓':' 🔒');buy.hidden=own;buy.textContent='شراء: '+PRICE[spec]+' 🪙';if(own){save.car=spec;keep()}model()}
+$('car').onclick=()=>{spec=ORDER[(ORDER.indexOf(spec)+1)%4];show()};
+buy.onclick=()=>{if(save.coins<PRICE[spec])return say('عملاتك لا تكفي');save.coins-=PRICE[spec];save.owned.push(spec);show()};
+$('go').addEventListener('click',()=>{if(!save.owned.includes(spec)){spec=save.car;model()}});
+spec=save.car;show();
+CFG.fovMax=72;
+// دخان: صور ناعمة تواجه الكاميرا
+const cloud=tex(64,64,g=>{const q=g.createRadialGradient(32,32,0,32,32,32);q.addColorStop(0,'#fff');q.addColorStop(.5,'#fff8');q.addColorStop(1,'#fff0');g.fillStyle=q;g.fillRect(0,0,64,64)});
+const haze=(c,o)=>new T.MeshBasicMaterial({color:c,map:cloud,transparent:true,opacity:o,depthWrite:false});
+for(const k in SURF){const c=SURF[k][6];smoke[c]=haze(c,k=='dry'||k=='wet'?.1:.22)}
+const flat=new T.PlaneGeometry(2.2,2.2);puffs.forEach(p=>p.geometry=flat);
+const dark=[haze(0x999999,.25),haze(0x222222,.35)];
+let lastGot=0,lastScore=0,prev3=performance.now();const passed=new Map();
+(function eco(now){const dt=Math.min(.05,(now-prev3)/1000);prev3=now;
+if(on){// الكاميرا تبقى قريبة
+const f=[Math.sin(car.h),Math.cos(car.h)];C.position.x=car.x-ox-f[0]*8.5;C.position.z=car.z-oz-f[1]*8.5;
+if(got>lastGot){earn(200,'نقطة تفتيش');if(got%5==0)earn(500,'أكملت السباق')}else if(score>lastScore&&score-lastScore>=20)earn(Math.floor((score-lastScore)/10),'درفت');
+lastGot=got;lastScore=score}
+puffs.forEach(p=>{p.quaternion.copy(C.quaternion);if(p.material.color.getHex()==0x999999&&!p.material.map)p.material=dark[0];if(p.material.color.getHex()==0x222222&&!p.material.map)p.material=dark[1]});
+noteT-=dt;bank.textContent='🪙 '+save.coins+(noteT>0?' | '+note:'');
+requestAnimationFrame(eco)})(prev3);
