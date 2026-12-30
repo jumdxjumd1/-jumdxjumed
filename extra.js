@@ -99,8 +99,8 @@ g.fillStyle='#e8e8e8';g.fillRect(26,0,7,h);g.fillRect(w-33,0,7,h);g.fillStyle='#
 for(let y=0;y<h;y+=64){g.fillStyle='#d8222c';g.fillRect(0,y,24,32);g.fillRect(w-24,y,24,32);g.fillStyle='#fff';g.fillRect(0,y+32,24,32);g.fillRect(w-24,y+32,24,32)}},1,6);
 // أشجار وأعشاب
 const trunkG=new T.CylinderGeometry(.25,.45,3.6,7),leafG=new T.IcosahedronGeometry(1,1),leaves=[0x2f6b25,0x3f8030,0x55933a];
-const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.3,0,0,.3,0,0,.05,.7,0,0,0,-.3,0,0,.3,0,.55,.05],3));blade.computeVertexNormals();
-const bladeM=new T.MeshLambertMaterial({color:0x66a33a,side:T.DoubleSide}),dummy=new T.Object3D();
+const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.07,0,0,.07,0,0,.05,.45,0,0,0,-.07,0,0,.07,0,.35,.05],3));blade.computeVertexNormals();
+const bladeM=new T.MeshLambertMaterial({color:0x8cc94a,side:T.DoubleSide}),dummy=new T.Object3D();
 function tree(){const t=new T.Group();add(t,trunkG,0x5d3f24,0,1.8,0);for(let i=0;i<6;i++)add(t,leafG,leaves[i%3],Math.sin(i*2.1)*1.3,4.2+i*.45,Math.cos(i*2.1)*1.3,1.7-i*.1,1.4,1.7-i*.1);t.scale.setScalar(.8+Math.random()*.5);return t}
 const build0=build;
 build=function(i,j){const cell=build0(i,j),g=cell.g,x0=i*CS,z0=j*CS;
@@ -134,6 +134,7 @@ const fix=el('button',$('app'),{textContent:'🔧',onclick:()=>model()});fix.sty
 const info=el('div',$('app'),{className:'p'});info.style.cssText='top:64px;left:126px;font-size:12px';
 document.head.append(Object.assign(document.createElement('style'),{textContent:'.pad button{opacity:.75;width:62px;height:62px}.pad button[data-k=g]{width:88px;height:88px;background:#2a9d4a;color:#fff}.pad{align-items:flex-end}'}));
 $('go').addEventListener('click',()=>{const e=document.documentElement;e.requestFullscreen&&e.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
+const fumes=[0xbbbbbb,0x333333].map(c=>new T.MeshBasicMaterial({color:c,transparent:true,opacity:.12,depthWrite:false}));
 let last2=performance.now(),smokeT=0;
 (function loop(now){const dt=Math.min(.05,(now-last2)/1000);last2=now;cool-=dt;const spd=Math.hypot(car.vx,car.vz);
 for(const cell of cells.values()){
@@ -151,7 +152,7 @@ if(Math.hypot(r.x-cp.x,r.z-cp.z)<10){r.wins++;next()}
 const dx=r.x-car.x,dz=r.z-car.z,d=Math.hypot(dx,dz);if(d<3&&d>0){const nx=dx/d,nz=dz/d,into=(car.vx-Math.sin(r.h)*r.v)*nx+(car.vz-Math.cos(r.h)*r.v)*nz;r.x=car.x+nx*3;r.z=car.z+nz*3;if(into>0){damage(into*.8,nx,nz);car.vx-=nx*into*.6;car.vz-=nz*into*.6;r.v*=.6}}}
 const x=r.x-ox,z=r.z-oz;r.body.position.set(x,.05,z);r.body.rotation.y=r.h;r.ws.forEach((w,i)=>{const[a,b]=WP[i];w.position.set(x+Math.cos(r.h)*a+Math.sin(r.h)*b,.45,z-Math.sin(r.h)*a+Math.cos(r.h)*b);w.rotation.set(w.rotation.x+r.v*dt*2,r.h,0)})}
 for(const p of bits)if(p.visible){p.life-=dt;p.v[1]-=20*dt;p.wx+=p.v[0]*dt;p.wz+=p.v[2]*dt;p.y_+=p.v[1]*dt;if(p.y_<0){p.y_=0;p.v=[p.v[0]*.5,-p.v[1]*.3,p.v[2]*.5]}else p.rotation.x+=p.v[1]*dt;p.position.set(p.wx-ox,p.y_,p.wz-oz);p.visible=p.life>0}
-if(health<55&&(smokeT+=dt)>.08){smokeT=0;const p=puffs[pi++%70];p.material=M(health<25?0x222222:0x999999);p.wx=car.x+Math.sin(car.h)*1.8;p.wz=car.z+Math.cos(car.h)*1.8;p.life=.7;p.visible=true}
+if(health<55&&(smokeT+=dt)>.2){smokeT=0;const p=puffs[pi++%70];p.material=fumes[health<25?1:0];p.wx=car.x+Math.sin(car.h)*1.8;p.wz=car.z+Math.cos(car.h)*1.8;p.life=.7;p.visible=true}
 info.textContent='السيارة '+Math.round(health)+'% | فوز المنافسين '+rivals.reduce((a,r)=>a+r.wins,0);
 requestAnimationFrame(loop)})(last2);
 })();
