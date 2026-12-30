@@ -85,3 +85,73 @@ peer.on('error',e=>{if(e.type!='unavailable-id'){if(!hosting)fail();return}
 peer.destroy();peer=new Peer();peer.on('open',()=>wire(peer.connect(hostId)));peer.on('error',fail)});
 s.send=m=>all(hosting?JSON.stringify({...JSON.parse(m),id:'host'}):m);
 s.close=()=>peer.destroy();return s}
+
+// ======== طبيعة + تحطم + ضرر + منافسين ========
+;(()=>{
+// عشب وطريق أنعم
+const mat=(w,draw,rx,ry)=>new T.MeshLambertMaterial({map:tex(w,w,draw,rx,ry)});
+groundM.grass=mat(512,(g,w,h)=>{g.fillStyle='#4b7f2c';g.fillRect(0,0,w,h);
+for(let i=0;i<60;i++){const x=Math.random()*w,y=Math.random()*h,q=g.createRadialGradient(x,y,0,x,y,50);q.addColorStop(0,Math.random()<.5?'#6a8f3566':'#2f5e2266');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(x-50,y-50,100,100)}
+for(let i=0;i<9000;i++){const x=Math.random()*w,y=Math.random()*h;g.strokeStyle=['#5f9a38','#3a6b22','#7fae48','#8c8a45'][i%4];g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.random()*4-2,y-3-Math.random()*5);g.stroke()}},6,6);
+for(const k of['dry','wet'])roadM[k]=mat(512,(g,w,h)=>{g.fillStyle=k=='dry'?'#4a4c50':'#30363e';g.fillRect(0,0,w,h);speckle(g,w,h,['#0003','#fff1','#9992'],9000,2);
+for(const x of[.2,.36,.64,.8]){g.fillStyle='#0002';g.fillRect(x*w-14,0,28,h)}
+g.fillStyle='#e8e8e8';g.fillRect(26,0,7,h);g.fillRect(w-33,0,7,h);g.fillStyle='#ffc61a';g.fillRect(w/2-9,0,5,h);g.fillRect(w/2+4,0,5,h);
+for(let y=0;y<h;y+=64){g.fillStyle='#d8222c';g.fillRect(0,y,24,32);g.fillRect(w-24,y,24,32);g.fillStyle='#fff';g.fillRect(0,y+32,24,32);g.fillRect(w-24,y+32,24,32)}},1,6);
+// أشجار وأعشاب
+const trunkG=new T.CylinderGeometry(.25,.45,3.6,7),leafG=new T.IcosahedronGeometry(1,1),leaves=[0x2f6b25,0x3f8030,0x55933a];
+const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.3,0,0,.3,0,0,.05,.7,0,0,0,-.3,0,0,.3,0,.55,.05],3));blade.computeVertexNormals();
+const bladeM=new T.MeshLambertMaterial({color:0x66a33a,side:T.DoubleSide}),dummy=new T.Object3D();
+function tree(){const t=new T.Group();add(t,trunkG,0x5d3f24,0,1.8,0);for(let i=0;i<6;i++)add(t,leafG,leaves[i%3],Math.sin(i*2.1)*1.3,4.2+i*.45,Math.cos(i*2.1)*1.3,1.7-i*.1,1.4,1.7-i*.1);t.scale.setScalar(.8+Math.random()*.5);return t}
+const build0=build;
+build=function(i,j){const cell=build0(i,j),g=cell.g,x0=i*CS,z0=j*CS;
+g.children.slice().forEach(o=>{if(o.geometry==CONE||o.material==M(0x6b4423)||o.material==soft&&o.scale.x==9)g.remove(o)});
+cell.obj=cell.heavy.map(o=>{if(o.r==1.5){const m=tree();m.position.set(o.x-x0,0,o.z-z0);g.add(m);return{...o,r:1.4,m,tree:true}}return o});cell.heavy=[];
+if(!desert(x0+64,z0+64)){const im=new T.InstancedMesh(blade,bladeM,350);let n=0;for(let k=0;k<900&&n<350;k++){const x=Math.random()*CS,z=Math.random()*CS;if(near(x0+x)<RW+1||near(z0+z)<RW+1)continue;dummy.position.set(x,-.15,z);dummy.rotation.y=Math.random()*3;dummy.scale.setScalar(.6+Math.random());dummy.updateMatrix();im.setMatrixAt(n++,dummy.matrix)}im.count=n;im.frustumCulled=false;g.add(im)}
+return cell};
+for(const c of cells.values())S.remove(c.g);cells.clear();
+// حطام
+const bits=pool(90,BOX,soft);let bi=0;
+function burst(x,z,color,v,n){for(let i=0;i<n;i++){const p=bits[bi++%90];p.material=M(color);p.scale.set(.15+Math.random()*.4,.1+Math.random()*.2,.2+Math.random()*.5);p.wx=x;p.wz=z;p.y_=.8+Math.random();p.v=[car.vx*.5+Math.random()*10-5,3+Math.random()*7,car.vz*.5+Math.random()*10-5];p.life=4;p.visible=true}}
+// الضرر
+let health=100,cool=0;
+function damage(power,nx,nz){if(power<4||cool>0)return;cool=.25;health=Math.max(0,health-power*.9);crash(power);hit=Math.min(.8,power*.03);
+const c=Math.cos(car.h),s=Math.sin(car.h),d=new T.Vector3(nx*c-nz*s,0,nx*s+nz*c).normalize(),edge=Math.abs(d.x)*1+Math.abs(d.z)*2.4,amt=Math.min(.6,power*.022);
+body.children.forEach(o=>{if(!o.isMesh||o.material==soft)return;const p=o.geometry.attributes.position;if(!o.userData.own){o.geometry=o.geometry.clone();o.userData.own=true}const q=o.geometry.attributes.position;let changed=false;
+for(let i=0;i<q.count;i++){const x=q.getX(i)+o.position.x,y=q.getY(i)+o.position.y,z=q.getZ(i)+o.position.z,k=(x*d.x+z*d.z-(edge-1.1))/1.1;if(k<=0)continue;const r=Math.sin(x*13+y*7+z*11),m=amt*Math.min(1,k)*(.7+.5*r);q.setXYZ(i,q.getX(i)-d.x*m,q.getY(i)-Math.abs(r)*m*.4,q.getZ(i)-d.z*m);changed=true}
+if(changed){q.needsUpdate=true;o.geometry.computeVertexNormals()}});
+burst(car.x+nx*2,car.z+nz*2,CARS[spec].c,power,Math.min(12,power/2|0));
+if(health<50){const parts=body.children.filter(o=>o.userData.loose&&o.visible);if(parts.length){parts[0].visible=false;burst(car.x,car.z,0x111111,power,3)}}}
+// مؤخرة السيارة
+const model0=model;
+model=function(){model0();health=100;const k=std(0x111111,.4,.5),paint=mine.paint,put=(geo,m,x,y,z,loose)=>{const o=part(body,geo,m,x,y,z);o.userData.loose=loose};
+put(new T.BoxGeometry(2.1,.08,.45),paint,0,1.38,-2.05,true);for(const x of[-.7,.7]){put(new T.BoxGeometry(.08,.38,.22),k,x,1.18,-2.05,true);put(new T.CylinderGeometry(.13,.13,.3,12).rotateX(1.5708),std(0xcccccc,1,.2),x,.4,-2.5);put(new T.BoxGeometry(.55,.16,.06),tail,x,.82,-2.5)}
+put(new T.BoxGeometry(1.6,.22,.2),k,0,.34,-2.42);put(new T.BoxGeometry(.6,.2,.04),std(0xffffff,0,.6),0,.58,-2.52,true)};
+model();
+// منافسون يتسابقون إلى نقطة التفتيش
+const rivals=[0x8a2be2,0x00b3b3,0xf2f2f2].map((c,i)=>{const t=new T.MeshBasicMaterial({color:0x881111}),m=makeCar(c,t);return{...m,x:(i-1)*4,z:-10-i*9,h:0,v:0,max:19+i*3,wins:0,off:(i-1)*3.5}});
+// أزرار وملء الشاشة
+const fix=el('button',$('app'),{textContent:'🔧',onclick:()=>model()});fix.style.cssText='position:absolute;top:8px;left:126px;width:48px;height:48px;padding:0';
+const info=el('div',$('app'),{className:'p'});info.style.cssText='top:64px;left:126px;font-size:12px';
+document.head.append(Object.assign(document.createElement('style'),{textContent:'.pad button{opacity:.75;width:62px;height:62px}.pad button[data-k=g]{width:88px;height:88px;background:#2a9d4a;color:#fff}.pad{align-items:flex-end}'}));
+$('go').addEventListener('click',()=>{const e=document.documentElement;e.requestFullscreen&&e.requestFullscreen().then(()=>screen.orientation.lock('landscape')).catch(()=>{})});
+let last2=performance.now(),smokeT=0;
+(function loop(now){const dt=Math.min(.05,(now-last2)/1000);last2=now;cool-=dt;const spd=Math.hypot(car.vx,car.vz);
+for(const cell of cells.values()){
+for(const o of cell.obj||[]){if(o.fall!==undefined){if(o.fall<1.5){o.fall=Math.min(1.5,o.fall+dt*(1+o.fall*4));o.m.rotation.set(o.fz*o.fall,0,-o.fx*o.fall)}continue}
+const dx=o.x-car.x,dz=o.z-car.z,d=Math.hypot(dx,dz),min=o.r+.6;if(d>=min||!d)continue;const nx=dx/d,nz=dz/d,into=car.vx*nx+car.vz*nz;
+if(o.tree&&into>13){o.fall=0;o.fx=nx;o.fz=nz;damage(into*.7,nx,nz);car.vx*=.7;car.vz*=.7;burst(o.x,o.z,0x3f8030,into,14)}
+else{car.x=o.x-nx*min;car.z=o.z-nz*min;if(into>0){damage(into*(o.tree?.8:1.2),nx,nz);car.vx-=nx*into*1.25;car.vz-=nz*into*1.25;car.r+=(Math.random()-.5)*into*.08}}}
+for(const b of cell.light){if(b.v&&!b.done){b.done=true;b.m.visible=false;burst(b.x,b.z,0xe4212e,spd,6);burst(b.x,b.z,0xffffff,spd,4);const d=Math.hypot(b.x-car.x,b.z-car.z)||1;damage(spd*.25,(b.x-car.x)/d,(b.z-car.z)/d)}else if(!b.v&&b.done){b.done=false;b.m.visible=true;b.m.rotation.set(0,0,0)}}}
+const lim=12+health*.9;if(spd>lim){car.vx*=1-dt;car.vz*=1-dt}
+for(const r of rivals){if(on&&cp){if(Math.hypot(r.x-car.x,r.z-car.z)>350){r.x=Math.round(car.x/256)*256+r.off;r.z=car.z-40}
+const lane=Math.round(r.z/256)*256;let tx,tz;
+if(Math.abs(r.x-cp.x)<8){tx=cp.x+r.off;tz=cp.z}else if(Math.abs(r.z-lane)>6){tx=r.x;tz=lane+r.off}else{tx=cp.x+r.off;tz=lane+r.off}
+let turn=Math.atan2(tx-r.x,tz-r.z)-r.h;turn=Math.atan2(Math.sin(turn),Math.cos(turn));r.h+=Math.max(-2.2*dt,Math.min(2.2*dt,turn));r.v+=(r.max*(Math.abs(turn)>.5?.45:1)-r.v)*dt;r.x+=Math.sin(r.h)*r.v*dt;r.z+=Math.cos(r.h)*r.v*dt;
+if(Math.hypot(r.x-cp.x,r.z-cp.z)<10){r.wins++;next()}
+const dx=r.x-car.x,dz=r.z-car.z,d=Math.hypot(dx,dz);if(d<3&&d>0){const nx=dx/d,nz=dz/d,into=(car.vx-Math.sin(r.h)*r.v)*nx+(car.vz-Math.cos(r.h)*r.v)*nz;r.x=car.x+nx*3;r.z=car.z+nz*3;if(into>0){damage(into*.8,nx,nz);car.vx-=nx*into*.6;car.vz-=nz*into*.6;r.v*=.6}}}
+const x=r.x-ox,z=r.z-oz;r.body.position.set(x,.05,z);r.body.rotation.y=r.h;r.ws.forEach((w,i)=>{const[a,b]=WP[i];w.position.set(x+Math.cos(r.h)*a+Math.sin(r.h)*b,.45,z-Math.sin(r.h)*a+Math.cos(r.h)*b);w.rotation.set(w.rotation.x+r.v*dt*2,r.h,0)})}
+for(const p of bits)if(p.visible){p.life-=dt;p.v[1]-=20*dt;p.wx+=p.v[0]*dt;p.wz+=p.v[2]*dt;p.y_+=p.v[1]*dt;if(p.y_<0){p.y_=0;p.v=[p.v[0]*.5,-p.v[1]*.3,p.v[2]*.5]}else p.rotation.x+=p.v[1]*dt;p.position.set(p.wx-ox,p.y_,p.wz-oz);p.visible=p.life>0}
+if(health<55&&(smokeT+=dt)>.08){smokeT=0;const p=puffs[pi++%70];p.material=M(health<25?0x222222:0x999999);p.wx=car.x+Math.sin(car.h)*1.8;p.wz=car.z+Math.cos(car.h)*1.8;p.life=.7;p.visible=true}
+info.textContent='السيارة '+Math.round(health)+'% | فوز المنافسين '+rivals.reduce((a,r)=>a+r.wins,0);
+requestAnimationFrame(loop)})(last2);
+})();
