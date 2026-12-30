@@ -44,8 +44,9 @@ let ws,km=0,sendT=0;const others=new Map();
 function label(t){const s=new T.Sprite(new T.SpriteMaterial({map:tex(256,64,g=>{g.font='bold 36px Tahoma';g.textAlign='center';g.fillStyle='#000a';g.fillRect(0,0,256,64);g.fillStyle='#fff';g.fillText(t,128,44)}),depthTest:false}));s.scale.set(4,1,1);S.add(s);return s}
 function leave(id){const o=others.get(id);if(o){drop(o.car);S.remove(o.tag);others.delete(id)}}
 join.onclick=()=>{if(ws)ws.close();[...others.keys()].forEach(leave);
-if(location.protocol=='file:'){join.textContent='شغّل السيرفر أولاً';return}
-const sock=ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/?room='+encodeURIComponent(roomI.value.trim().toUpperCase()));
+if(!window.Peer){join.textContent='انتظر قليلاً ثم أعد المحاولة';return}
+join.textContent='جارٍ الاتصال...';
+const sock=ws=room(roomI.value.replace(/[^a-z0-9]/gi,'').toUpperCase());
 sock.onopen=()=>join.textContent='متصل: '+roomI.value;sock.onclose=()=>{if(sock==ws)join.textContent='انقطع، أعد المحاولة'};
 sock.onmessage=e=>{const d=JSON.parse(e.data);if(d.left)return leave(d.id);let o=others.get(d.id);
 if(!o){const t=new T.MeshBasicMaterial({color:0x881111}),name=String(d.name).slice(0,12);o={car:makeCar(Number(d.c)||0,t),tail:t,tag:label(name),name,buf:[]};others.set(d.id,o)}
@@ -69,3 +70,18 @@ if(++n%(others.size>2?60:12)==0){body.visible=false;cube.position.set(car.x-ox,1
 for(const o of others.values()){const far=o.car.body.position.distanceTo(body.position)>90;o.car.ws.forEach(w=>w.visible=!far)}
 requestAnimationFrame(net)})(prev);
 model();load('car.glb');
+
+// ---- غرف بدون سيرفر (PeerJS): أول لاعب يصبح المضيف ----
+document.head.append(Object.assign(document.createElement('script'),{src:'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'}));
+function room(code){const s={readyState:0},conns=new Map(),hostId='openroad-jx-'+code;let peer=new Peer(hostId),hosting=false;
+const fail=()=>{s.readyState=3;s.onclose&&s.onclose()};
+const all=(m,not)=>conns.forEach(c=>c!==not&&c.send(m));
+function wire(c){c.on('open',()=>{conns.set(c.peer,c);if(!hosting){s.readyState=1;s.onopen()}});
+c.on('data',m=>{if(hosting){const out=JSON.stringify({...JSON.parse(m),id:c.peer});s.onmessage({data:out});all(out,c)}else s.onmessage({data:m})});
+c.on('close',()=>{conns.delete(c.peer);if(hosting){const out=JSON.stringify({left:true,id:c.peer});s.onmessage({data:out});all(out)}else fail()})}
+peer.on('open',()=>{hosting=true;s.readyState=1;s.onopen()});
+peer.on('connection',c=>conns.size<7?wire(c):c.close());
+peer.on('error',e=>{if(e.type!='unavailable-id'){if(!hosting)fail();return}
+peer.destroy();peer=new Peer();peer.on('open',()=>wire(peer.connect(hostId)));peer.on('error',fail)});
+s.send=m=>all(hosting?JSON.stringify({...JSON.parse(m),id:'host'}):m);
+s.close=()=>peer.destroy();return s}
