@@ -182,10 +182,24 @@ const flat=new T.PlaneGeometry(2.2,2.2);puffs.forEach(p=>p.geometry=flat);
 const dark=[haze(0x999999,.25),haze(0x222222,.35)];
 let lastGot=0,lastScore=0,prev3=performance.now();const passed=new Map();
 (function eco(now){const dt=Math.min(.05,(now-prev3)/1000);prev3=now;
-if(on){// الكاميرا تبقى قريبة
-const f=[Math.sin(car.h),Math.cos(car.h)];C.position.x=car.x-ox-f[0]*8.5;C.position.z=car.z-oz-f[1]*8.5;
+if(on){// تثبيت السيارة عند التوقف
+if(!K.g&&!K.n&&Math.hypot(car.vx,car.vz)<.4)car.vx=car.vz=car.r=0;
 if(got>lastGot){earn(200,'نقطة تفتيش');if(got%5==0)earn(500,'أكملت السباق')}else if(score>lastScore&&score-lastScore>=20)earn(Math.floor((score-lastScore)/10),'درفت');
 lastGot=got;lastScore=score}
 puffs.forEach(p=>{p.quaternion.copy(C.quaternion);if(p.material.color.getHex()==0x999999&&!p.material.map)p.material=dark[0];if(p.material.color.getHex()==0x222222&&!p.material.map)p.material=dark[1]});
 noteT-=dt;bank.textContent='🪙 '+save.coins+(noteT>0?' | '+note:'');
 requestAnimationFrame(eco)})(prev3);
+
+// كاميرا ثابتة: تهتز فقط عند الاصطدام
+const render0=R.render.bind(R);let camH=null,camT=performance.now();
+R.render=(scene,cam)=>{if(cam===C&&on){const now=performance.now(),dt=Math.min(.05,(now-camT)/1000);camT=now;
+if(camH===null)camH=car.h;const d=Math.atan2(Math.sin(car.h-camH),Math.cos(car.h-camH));camH+=d*(1-Math.exp(-9*dt));
+const fx=Math.sin(camH),fz=Math.cos(camH),x=car.x-ox,z=car.z-oz,j=hit>0?Math.sin(now*.06)*hit*.25:0;
+C.position.set(x-fx*8.5,3.5+j,z-fz*8.5);C.lookAt(x+fx*5,1,z+fz*5);sky.position.copy(C.position)}render0(scene,cam)};
+
+// حد النيترو: عند النفاد يتوقف حتى يمتلئ 30% وتضغط من جديد
+let empty=false;
+(function limit(){if(nitro<=.02)empty=true;else if(nitro>=.3)empty=false;
+if(empty)K.n=0;
+const b=document.querySelector('[data-k=n]');b.style.filter=empty?'grayscale(1) brightness(.6)':'';
+requestAnimationFrame(limit)})();
